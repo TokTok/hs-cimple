@@ -101,7 +101,7 @@ haskell_library(
     name = "parser",
     srcs = [":Parser"],
     extra_srcs = [":Parser"],
-    ghcopts = ["-DSOURCE=\"$(location :Parser)\""],
+    ghcopts = ["-DSOURCE=\"$(execpath :Parser)\""],
     src_strip_prefix = "src",
     tags = [
         "haskell",
@@ -203,7 +203,7 @@ haskell_library(
         "haskell",
         "no-cross",
     ],
-    version = "0.0.33",
+    version = "0.0.34",
     visibility = ["//visibility:public"],
     deps = [
         ":ast",
