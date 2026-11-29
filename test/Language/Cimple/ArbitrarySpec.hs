@@ -10,7 +10,7 @@ import           Language.Cimple.IO     (parseText)
 import           Language.Cimple.Pretty (plain, ppTranslationUnit, render)
 import qualified Language.Happy         as Happy
 import           Language.Happy.Linker  (Lexer, defaultLinkConfig,
-                                         generateChecked)
+                                         generateChecked, linkGenerator)
 import           System.Directory       (doesFileExist)
 import           Test.Hspec             (Spec, describe, it, runIO, shouldBe)
 import           Test.QuickCheck        (forAll, suchThatMap)
@@ -34,7 +34,7 @@ spec = describe "arbitrary programs" $ do
     let happy = either error id $ Happy.runAlex grammar Happy.parseGrammar
         -- The grammar doesn't have the checks in the parser's actions and the
         -- tree pass, so we drop the programs they reject.
-        programs = generateChecked defaultLinkConfig alex cimpleLexer "TranslationUnit" happy
+        programs = generateChecked cimpleLexer (linkGenerator defaultLinkConfig alex "TranslationUnit" happy)
             `suchThatMap` \code -> (,) code <$> either (const Nothing) Just (parseText code)
 
     it "print the same after parsing what they printed" $
