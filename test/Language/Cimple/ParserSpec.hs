@@ -3,6 +3,7 @@
 module Language.Cimple.ParserSpec where
 
 import           Control.Monad       (unless, when)
+import           Data.Either         (isLeft, isRight)
 import           Data.Fix            (Fix (..))
 import           Data.List           (isInfixOf)
 import qualified Data.List.Extra     as List
@@ -49,6 +50,40 @@ spec = do
             case ast of
                 Right [Fix (FunctionDefn _ _ (Fix (CompoundStmt [Fix (VarDeclStmt _ (Just (Fix (UnaryExpr UopDeref (Fix (FunctionCall (Fix (VarExpr (L _ _ "f"))) [_]))))))])))] -> return ()
                 _ -> expectationFailure $ "Unexpected AST: " ++ show ast
+
+        it "should only parse accesses to something that has a name" $ do
+            mapM_ ((`shouldSatisfy` isLeft) . parseExpr)
+                [ "1[p]"
+                , "\"abc\"[0]"
+                , "(p)[0]"
+                , "(*s).a"
+                , "*(p + 1)"
+                , "p[-1]"
+                , "&5"
+                , "&*p"
+                ]
+
+        it "should not parse assignments to something that isn't an object" $ do
+            mapM_ ((`shouldSatisfy` isLeft) . parseStmt)
+                [ "1 = x;"
+                , "(x) = 1;"
+                , "f() = 1;"
+                , "++5;"
+                ]
+
+        it "should not parse increments and decrements in expressions" $ do
+            mapM_ ((`shouldSatisfy` isRight) . parseStmt) ["++x;", "--x;"]
+            mapM_ ((`shouldSatisfy` isLeft) . parseExpr) ["++x", "--x", "x + ++y"]
+
+        it "should not parse octal numbers" $ do
+            parseExpr "0" `shouldSatisfy` isRight
+            parseExpr "0x10" `shouldSatisfy` isRight
+            parseExpr "010" `shouldSatisfy` isLeft
+            parseText "/* Takes 010 or 08. */" `shouldSatisfy` isRight
+
+        it "should only parse do-while loops in macros" $ do
+            parseText "#define M(x) do { x = 1; } while (0)\n" `shouldSatisfy` isRight
+            parseStmt "do { x = 1; } while (y);" `shouldSatisfy` isLeft
 
         it "should parse per-param non_null and nullable annotations" $ do
             let ast = parseText "int a(char *_Nonnull p, int *_Nullable q);"
@@ -210,7 +245,7 @@ spec = do
                 expected parseText "int a() { int }" `shouldBe`
                     "expected variable name"
 
-                expected parseStmt "(int){" `shouldBe`
+                expected parseExpr "(int){" `shouldBe`
                     "expected constant or literal"
 
             it "has suggestions for any sequence of tokens in top level" $ do

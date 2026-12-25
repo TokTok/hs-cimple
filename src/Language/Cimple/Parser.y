@@ -169,7 +169,7 @@ import           Language.Cimple.Tokens      (LexemeClass (..))
 %left '<<' '>>'
 %left '+' '-'
 %left '*' '/' '%'
-%right CAST ADDRESS NEG DEREF sizeof '!' '~' '++' '--'
+%right CAST ADDRESS NEG sizeof '!' '~' '++' '--'
 %left '->' '.' '(' '['
 
 %%
@@ -375,7 +375,6 @@ Stmt
 |	IfStmt(CompoundStmt)					{ $1 }
 |	ForStmt							{ $1 }
 |	WhileStmt						{ $1 }
-|	DoWhileStmt						{ $1 }
 |	StaticAssert						{ $1 }
 |	AssignExpr ';'						{ Fix $ ExprStmt $1 }
 |	ExprStmt ';'						{ Fix $ ExprStmt $1 }
@@ -415,10 +414,6 @@ ForNext
 WhileStmt :: { NonTerm }
 WhileStmt
 :	while '(' Expr ')' CompoundStmt				{ Fix $ WhileStmt $3 $5 }
-
-DoWhileStmt :: { NonTerm }
-DoWhileStmt
-:	do CompoundStmt while '(' Expr ')' ';'			{ Fix $ DoWhileStmt $2 $5 }
 
 SwitchCases :: { [NonTerm] }
 SwitchCases
@@ -530,7 +525,6 @@ PureExprOps(x)
 |	'!' x							{ Fix $ UnaryExpr UopNot $2 }
 |	'~' x							{ Fix $ UnaryExpr UopNeg $2 }
 |	'-' x %prec NEG						{ Fix $ UnaryExpr UopMinus $2 }
-|	'&' x %prec ADDRESS					{ Fix $ UnaryExpr UopAddress $2 }
 
 LiteralExpr :: { NonTerm }
 LiteralExpr
@@ -547,34 +541,41 @@ StringLiteralExpr
 :	LIT_STRING						{ Fix $ LiteralExpr String $1 }
 |	StringLiteralExpr LIT_STRING				{ $1 }
 
-PrimaryExpr :: { NonTerm }
-PrimaryExpr
+-- We can only take the address of a variable or a part of one.
+ObjectExpr :: { NonTerm }
+ObjectExpr
 :	ID_VAR							{ Fix $ VarExpr $1 }
-|	LiteralExpr						{ $1 }
-|	CompoundLiteral						{ $1 }
-|	'(' Expr ')'						{ Fix $ ParenExpr $2 }
+|	PostfixExpr '[' Expr ']'				{% arrayAccess $1 $3 }
+|	PostfixExpr '.' ID_VAR					{ Fix $ MemberAccess $1 $3 }
+|	PostfixExpr '->' ID_VAR					{ Fix $ PointerAccess $1 $3 }
 
 PostfixExpr :: { NonTerm }
 PostfixExpr
-:	PrimaryExpr						{ $1 }
-|	PostfixExpr '[' Expr ']'				{ Fix $ ArrayAccess $1 $3 }
-|	PostfixExpr '.' ID_VAR					{ Fix $ MemberAccess $1 $3 }
-|	PostfixExpr '->' ID_VAR					{ Fix $ PointerAccess $1 $3 }
+:	ObjectExpr						{ $1 }
 |	FunctionCall						{ $1 }
 
 LhsExpr :: { NonTerm }
 LhsExpr
-:	PostfixExpr						{ $1 }
-|	'*' LhsExpr %prec DEREF					{ Fix $ UnaryExpr UopDeref $2 }
+:	ObjectExpr						{ $1 }
+|	DerefExpr						{ $1 }
+
+DerefExpr :: { NonTerm }
+DerefExpr
+:	'*' PostfixExpr						{ Fix $ UnaryExpr UopDeref $2 }
+|	'*' DerefExpr						{ Fix $ UnaryExpr UopDeref $2 }
 
 Expr :: { NonTerm }
 Expr
 :	LhsExpr							{ $1 }
+|	FunctionCall						{ $1 }
+|	LiteralExpr						{ $1 }
+|	CompoundLiteral						{ $1 }
+|	'(' Expr ')'						{ Fix $ ParenExpr $2 }
 |	PureExprOps(Expr)					{ $1 }
+|	'&' ObjectExpr %prec ADDRESS				{ Fix $ UnaryExpr UopAddress $2 }
 |	'(' QualType(LocalLeafType) ')' Expr %prec CAST		{ Fix $ CastExpr $2 $4 }
 |	sizeof '(' Expr ')'					{ Fix $ SizeofExpr $3 }
 |	sizeof '(' QualType(LocalLeafType) ')'			{ Fix $ SizeofType $3 }
-|	ExprStmt						{ $1 }
 
 -- Allow `(Type){0}` to set struct values to all-zero.
 CompoundLiteral :: { NonTerm }
@@ -611,12 +612,13 @@ AssignOperator
 
 ExprStmt :: { NonTerm }
 ExprStmt
-:	'++' Expr						{ Fix $ UnaryExpr UopIncr $2 }
-|	'--' Expr						{ Fix $ UnaryExpr UopDecr $2 }
+:	'++' LhsExpr						{ Fix $ UnaryExpr UopIncr $2 }
+|	'--' LhsExpr						{ Fix $ UnaryExpr UopDecr $2 }
 
 FunctionCall :: { NonTerm }
 FunctionCall
-:	PostfixExpr ArgList					{ Fix $ FunctionCall $1 $2 }
+:	ObjectExpr ArgList					{ Fix $ FunctionCall $1 $2 }
+|	ID_CONST ArgList					{ Fix $ FunctionCall (Fix $ LiteralExpr ConstId $1) $2 }
 
 ArgList :: { [NonTerm] }
 ArgList
@@ -822,6 +824,13 @@ externC (L _ _ "__cplusplus") (L _ _ "\"C\"") decls (L _ _ "__cplusplus") =
 externC _ lang _ _ =
     alexError $ show lang
         <> ": extern \"C\" declaration invalid (did you spell __cplusplus right?)"
+
+arrayAccess :: NonTerm -> NonTerm -> Alex NonTerm
+arrayAccess _ (Fix (UnaryExpr UopMinus (Fix (LiteralExpr Int l)))) =
+    alexError $ show l
+        <> ": array index can't be negative"
+arrayAccess arr idx =
+    return $ Fix $ ArrayAccess arr idx
 
 macroBodyStmt
     :: NonTerm

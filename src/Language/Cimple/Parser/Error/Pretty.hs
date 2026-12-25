@@ -121,7 +121,6 @@ describeContextName name = case name of
     "IfStmt(ReturnStmt)"                      -> "if statement"
     "ForStmt"                                 -> "for loop"
     "WhileStmt"                               -> "while loop"
-    "DoWhileStmt"                             -> "do-while loop"
     "SwitchStmt"                              -> "switch statement"
     "AggregateDecl"                           -> "struct/union definition"
     "AggregateType"                           -> "struct/union definition"
@@ -177,6 +176,8 @@ describeExpected options
     | wants ["'='", "'*='", "'/='", "'+='", "'-='"] = "assignment operator"
     | wants ["CMT_WORD"] = "comment contents"
     | wants ["','", "'}'", "'/*'"] = "',' or closing brace (or a comment)"
+    | options `elem` [["ID_CONST", "ID_VAR", "'*'"], ["ID_VAR", "'*'"]] = "variable or dereference"
+    | null (options \\ ["'->'", "'['", "'.'"]) = "member or array access"
 
     | length options == 2 = commaOr options
     | otherwise           = "one of " <> commaOr options

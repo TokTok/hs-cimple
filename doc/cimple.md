@@ -136,7 +136,7 @@ typedef void my_func_cb(int** p);
 
 ### Mandatory Compound Statements for Control Flow
 
-The bodies of `for`, `while`, and `do-while` loops must be enclosed in braces
+The bodies of `for` and `while` loops must be enclosed in braces
 (`{...}`), even if the body consists of a single statement.
 
 **Invalid:**
@@ -159,6 +159,26 @@ while (condition) {
 for (int i = 0; i < 10; ++i) {
     printf("%d\n", i);
 }
+```
+
+### Array and Member Access
+
+Only variables, their members and elements, and the results of function calls can
+be followed by `[]`, `.` or `->`. Pointer arithmetic can't be dereferenced.
+
+**Invalid:**
+
+```c
+x = 1[p];
+x = *(p + 1);
+x = (*s).a;
+```
+
+**Valid:**
+
+```c
+x = p[1];
+x = s->a;
 ```
 
 ### Restricted `if`/`else` Statement Bodies
@@ -478,7 +498,12 @@ The following standard C features are intentionally not supported in Cimple:
 
 - **Operators**: The post-increment (`x++`) and post-decrement (`x--`)
   operators are not supported. Only pre-increment (`++x`) and pre-decrement
-  (`--x`) are allowed.
+  (`--x`) are allowed. We use them as statements and in `for`, not inside other
+  expressions.
+- **Octal Numbers**: C reads `010` as 8, so numbers can't start with a 0.
+- **Negative Array Indices**: `p[-1]` is not allowed.
+- **`do-while` Loops**: We only allow these in macros. They must end in
+  `while (0)`.
 - **Keywords**: The `register` and `volatile` keywords are not recognized.
 - **K&R-style Function Definitions**: Old-style function definitions where
   parameter types are declared between the argument list and the function body

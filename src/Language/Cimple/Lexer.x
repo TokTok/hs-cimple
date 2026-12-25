@@ -214,7 +214,9 @@ tokens :-
 <0,ppSC>	"cmp_" ("reader"|"writer"|"skipper")	{ mkL IdFuncType }
 <0,ppSC>	@camel_case				{ mkL IdVar }
 <0,ppSC>	@ident_lower				{ mkL IdVar }
-<0,ppSC,cmtSC>	[0-9]+[LU]*				{ mkL LitInteger }
+-- C reads numbers starting with 0 as octal, so we don't have those.
+<0,ppSC>	("0" | [1-9][0-9]*) [LU]*		{ mkL LitInteger }
+<cmtSC>		[0-9]+[LU]*				{ mkL LitInteger }
 <0,ppSC,cmtSC>	[0-9]+"."[0-9]+[Ff]?			{ mkL LitFloat }
 <0,ppSC>	0x[0-9a-fA-F]+[LU]*			{ mkL LitInteger }
 <0,ppSC,cmtSC>	"="					{ mkL PctEq }
