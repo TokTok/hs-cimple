@@ -576,6 +576,7 @@ Expr
 |	'(' QualType(LocalLeafType) ')' Expr %prec CAST		{ Fix $ CastExpr $2 $4 }
 |	sizeof '(' Expr ')'					{ Fix $ SizeofExpr $3 }
 |	sizeof '(' QualType(LocalLeafType) ')'			{ Fix $ SizeofType $3 }
+|	ExprStmt						{ $1 }
 
 -- Allow `(Type){0}` to set struct values to all-zero.
 CompoundLiteral :: { NonTerm }

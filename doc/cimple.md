@@ -498,8 +498,7 @@ The following standard C features are intentionally not supported in Cimple:
 
 - **Operators**: The post-increment (`x++`) and post-decrement (`x--`)
   operators are not supported. Only pre-increment (`++x`) and pre-decrement
-  (`--x`) are allowed. We use them as statements and in `for`, not inside other
-  expressions.
+  (`--x`) are allowed.
 - **Octal Numbers**: C reads `010` as 8, so numbers can't start with a 0.
 - **Negative Array Indices**: `p[-1]` is not allowed.
 - **`do-while` Loops**: We only allow these in macros. They must end in

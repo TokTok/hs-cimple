@@ -71,9 +71,10 @@ spec = do
                 , "++5;"
                 ]
 
-        it "should not parse increments and decrements in expressions" $ do
-            mapM_ ((`shouldSatisfy` isRight) . parseStmt) ["++x;", "--x;"]
-            mapM_ ((`shouldSatisfy` isLeft) . parseExpr) ["++x", "--x", "x + ++y"]
+        it "should only parse increments and decrements before a variable" $ do
+            mapM_ ((`shouldSatisfy` isRight) . parseStmt) ["++x;", "--x;", "y = ++s->x;"]
+            mapM_ ((`shouldSatisfy` isRight) . parseExpr) ["++x", "--x", "x + ++y", "++s->x == 3"]
+            mapM_ ((`shouldSatisfy` isLeft) . parseExpr) ["x++", "x--", "++f()", "++++x", "*++p"]
 
         it "should not parse octal numbers" $ do
             parseExpr "0" `shouldSatisfy` isRight
