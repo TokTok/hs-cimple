@@ -81,6 +81,29 @@ spec = do
             parseExpr "010" `shouldSatisfy` isLeft
             parseText "/* Takes 010 or 08. */" `shouldSatisfy` isRight
 
+        it "should not parse octal numbers in a declaration" $ do
+            parseText "void f() { int x = 0; }" `shouldSatisfy` isRight
+            parseText "void f() { int x = 010; }" `shouldSatisfy` isLeft
+            parseText "void f() { int x = 8; }" `shouldSatisfy` isRight
+
+        it "should parse accesses to variables, members, elements and calls" $ do
+            mapM_ ((`shouldSatisfy` isRight) . parseStmt)
+                [ "x = p[1];"
+                , "x = s.a;"
+                , "x = s->a;"
+                , "x = p[1][2];"
+                , "x = s.a[0].b;"
+                , "x = f(1)[0];"
+                ]
+
+        it "should parse dereferences of postfix expressions" $ do
+            mapM_ ((`shouldSatisfy` isRight) . parseExpr)
+                [ "*p"
+                , "**p"
+                , "*p->a"
+                , "*f(1)"
+                ]
+
         it "should only parse do-while loops in macros" $ do
             parseText "#define M(x) do { x = 1; } while (0)\n" `shouldSatisfy` isRight
             parseStmt "do { x = 1; } while (y);" `shouldSatisfy` isLeft
